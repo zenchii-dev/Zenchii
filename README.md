@@ -60,3 +60,11 @@ The GUI target is `zenchii`; the Windows executable is `Zenchii.exe`. Inherited 
 ## License and notices
 
 ZENCHII is GPL-3.0-or-later. Inherited GPL-2.0-or-later components and other third-party obligations remain in force. See [LICENSE.txt](LICENSE.txt), [LICENSES/](LICENSES/), [.reuse/dep5](.reuse/dep5), and per-file SPDX headers. A readable summary is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+### ☕ Support Zenchii
+
+Enjoying the project? You can support Zenchii's development on Ko-fi. Every bit of support means a lot! ❤️
+
+[**Support Zenchii on Ko-fi ☕**](https://ko-fi.com/zenchii)
