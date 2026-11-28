@@ -1,0 +1,20 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 Zenchii Project
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+<RCC>
+    <qresource prefix="/zenchii/brand">
+        <file alias="zenchii-mark.svg">../assets/brand/zenchii-mark.svg</file>
+        <file alias="zenchii-mark-mono.svg">../assets/brand/zenchii-mark-mono.svg</file>
+        <file alias="zenchii-logo-horizontal.svg">../assets/brand/zenchii-logo-horizontal.svg</file>
+        <file alias="zenchii-logo-horizontal-mono.svg">../assets/brand/zenchii-logo-horizontal-mono.svg</file>
+        <file alias="zenchii-mark.png">../assets/brand/zenchii-mark.png</file>
+        <file alias="zenchii-mark-16.png">../assets/brand/zenchii-mark-16.png</file>
+        <file alias="zenchii-mark-32.png">../assets/brand/zenchii-mark-32.png</file>
+        <file alias="zenchii-mark-64.png">../assets/brand/zenchii-mark-64.png</file>
+        <file alias="zenchii-mark-256.png">../assets/brand/zenchii-mark-256.png</file>
+        <file alias="zenchii-wordmark.png">../assets/brand/zenchii-wordmark.png</file>
+        <file alias="zenchii-wordmark@2x.png">../assets/brand/zenchii-wordmark@2x.png</file>
+    </qresource>
+</RCC>

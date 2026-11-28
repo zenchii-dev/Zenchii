@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: Copyright 2026 Zenchii Project
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Zenchii monochrome horizontal logo">
+  <g transform="translate(32 32) scale(0.5)">
+    <path d="M112 124 H400 V180 L232 348 H400 V404 H112 V348 L280 180 H112 Z" fill="#F2F0FA"/>
+    <path d="M372 180 H400 L232 348 H204 Z" fill="#8B879E"/>
+  </g>
+  <text x="324" y="168" fill="#F2F0FA" font-family="Segoe UI, Microsoft YaHei UI, Arial, sans-serif" font-size="148" font-weight="700" letter-spacing="8">ZENCHII</text>
+  <text x="330" y="226" fill="#9691AB" font-family="Segoe UI, Microsoft YaHei UI, Arial, sans-serif" font-size="34" font-weight="600" letter-spacing="10">PLAY BEYOND LIMITS</text>
+</svg>

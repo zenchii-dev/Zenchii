@@ -1,0 +1,24 @@
+[
+  {
+    "build": 1,
+    "date": "2026-11-27",
+    "summary": "ZENCHII 0.1.0 — Early Access. One desktop application for Nintendo Switch and Nintendo Switch 2.",
+    "changes": [
+      {
+        "icon": "apps",
+        "title": "One Zenchii application",
+        "body": "Library, Directories, Configuration, and Help & Info are available from one navigation rail. The existing emulator core selects the console generation from game metadata."
+      },
+      {
+        "icon": "gamepad",
+        "title": "Local game library",
+        "body": "Add folders containing games you own, scan them locally, search the list, select a title, and use the available game actions."
+      },
+      {
+        "icon": "cpu",
+        "title": "Early access",
+        "body": "Compatibility varies by game, firmware, drivers, and hardware. Provide your own games and system files that you are lawfully permitted to use."
+      }
+    ]
+  }
+]

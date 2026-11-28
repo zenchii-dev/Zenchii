@@ -1,0 +1,16 @@
+<!--
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+
+<RCC>
+    <qresource prefix="/img">
+        <file alias="zenchii-mark.png">../zenchii/assets/brand/zenchii-mark.png</file>
+        <file alias="zenchii-mark@2x.png">../zenchii/assets/brand/zenchii-mark-256.png</file>
+        <file alias="zenchii-wordmark.png">../zenchii/assets/brand/zenchii-wordmark.png</file>
+        <file alias="zenchii-wordmark@2x.png">../zenchii/assets/brand/zenchii-wordmark@2x.png</file>
+    </qresource>
+    <qresource prefix="/whats-new">
+        <file alias="releases.json">../../dist/whats-new/releases.json</file>
+        <file alias="next.json">../../dist/whats-new/next.json</file>
+    </qresource>
+</RCC>

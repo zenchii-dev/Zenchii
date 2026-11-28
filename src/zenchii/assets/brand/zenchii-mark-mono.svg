@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: Copyright 2026 Zenchii Project
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Zenchii monochrome Z mark">
+  <path d="M112 124 H400 V180 L232 348 H400 V404 H112 V348 L280 180 H112 Z" fill="#F2F0FA"/>
+  <path d="M372 180 H400 L232 348 H204 Z" fill="#8B879E"/>
+</svg>

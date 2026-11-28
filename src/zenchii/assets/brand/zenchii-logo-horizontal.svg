@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: Copyright 2026 Zenchii Project
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Zenchii logo with tagline">
+  <defs>
+    <linearGradient id="z-purple" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(32 32) scale(0.5)">
+    <rect x="8" y="8" width="496" height="496" rx="92" fill="#0B0A12" stroke="#332D49" stroke-width="4"/>
+    <path d="M112 124 H400 V180 L232 348 H400 V404 H112 V348 L280 180 H112 Z" fill="url(#z-purple)"/>
+    <path d="M372 180 H400 L232 348 H204 Z" fill="#22D3EE"/>
+    <rect x="348" y="356" width="52" height="12" rx="6" fill="#22D3EE"/>
+  </g>
+  <text x="324" y="168" fill="#F2F0FA" font-family="Segoe UI, Microsoft YaHei UI, Arial, sans-serif" font-size="148" font-weight="700" letter-spacing="8">ZENCHII</text>
+  <text x="330" y="226" fill="#22D3EE" font-family="Segoe UI, Microsoft YaHei UI, Arial, sans-serif" font-size="34" font-weight="600" letter-spacing="10">PLAY BEYOND LIMITS</text>
+</svg>
