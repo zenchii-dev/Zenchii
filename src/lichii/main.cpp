@@ -6,10 +6,12 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <string>
 #include <system_error>
 
 #include "common/fs/fs_paths.h"
 #include "common/fs/path_util.h"
+#include "frontend_common/update_installer.h"
 #include "nx2_switches.h"
 #include "startup_checks.h"
 
@@ -256,6 +258,33 @@ int main(int argc, char* argv[]) {
         main_window.show();
         app.connect(&app, &QGuiApplication::applicationStateChanged, &main_window,
                     &MainWindow::OnAppFocusStateChanged);
+
+        const auto install_dir = std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString());
+        // Recover incomplete transactional updates on normal startup (idempotent).
+        {
+            const auto recovery = UpdateInstaller::RecoverPending(install_dir);
+            if (!recovery.success) {
+                LOG_WARNING(Frontend, "Update recovery failed: {}", recovery.message);
+            } else if (recovery.message != "No pending update" && recovery.message != "No recovery needed") {
+                LOG_INFO(Frontend, "Update recovery: {}", recovery.message);
+            }
+        }
+
+        // Health confirmation for staged updates: updater passes txn+version and waits for ack.
+        QString health_txn;
+        QString health_ver;
+        const QStringList args = app.arguments();
+        for (int i = 1; i + 1 < args.size(); ++i) {
+            if (args[i] == QStringLiteral("--update-health-txn")) {
+                health_txn = args[i + 1];
+            } else if (args[i] == QStringLiteral("--update-health-ver")) {
+                health_ver = args[i + 1];
+            }
+        }
+        if (!health_txn.isEmpty() && !health_ver.isEmpty()) {
+            UpdateInstaller::WriteHealthAck(install_dir, health_txn.toStdString(), health_ver.toStdString());
+        }
+
         return app.exec();
     } catch (const std::exception& exception) {
         QMessageBox::critical(nullptr, QObject::tr("Zenchii startup stopped"),

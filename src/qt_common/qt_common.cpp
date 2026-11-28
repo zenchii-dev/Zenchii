@@ -214,7 +214,7 @@ void Init(QWidget* root) {
     const auto processor_count = std::thread::hardware_concurrency();
 
     // User-facing logs identify the public product only.
-    LOG_INFO(Frontend, "Zenchii Version: 0.1.0 (Early Access)");
+    LOG_INFO(Frontend, "Zenchii Version: {} (Stable)", Common::g_build_version);
     LogRuntimes();
 #ifdef ARCHITECTURE_x86_64
     const auto& caps = Common::g_cpu_caps;

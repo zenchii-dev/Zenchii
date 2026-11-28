@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+﻿# SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # SPDX-License-Identifier: GPL-2.0-or-later
@@ -17,17 +17,33 @@ add_library(frontend_common STATIC
     play_time_manager.cpp
     play_time_manager.h
     settings_generator.h settings_generator.cpp
+    update/semver.h update/semver.cpp
+    update/crypto.h update/crypto.cpp
+    update/manifest.h update/manifest.cpp
+    update/journal.h update/journal.cpp
+    update/lock.h update/lock.cpp
+    update/transaction.h
+    update/trust_config.h
+    update/install_state.h
+    update/archive.h update/archive.cpp
+    update/download.h update/download.cpp
+    update/minizip/ioapi.c update/minizip/ioapi.h
+    update/minizip/unzip.c update/minizip/unzip.h
+    update/minizip/iowin32.c update/minizip/iowin32.h
+    update/minizip/crypt.h update/minizip/ints.h
+    update/verify.h update/verify.cpp
     update_installer.h update_installer.cpp
     mod_manager.h mod_manager.cpp
     nx_archive.h nx_archive.cpp)
 
+target_link_libraries(frontend_common PRIVATE nlohmann_json::nlohmann_json OpenSSL::SSL OpenSSL::Crypto ZLIB::ZLIB httplib::httplib)
+target_compile_definitions(frontend_common PRIVATE NOCRYPT)
+
 if (ENABLE_UPDATE_CHECKER)
     target_link_libraries(frontend_common PRIVATE httplib::httplib)
-    target_link_libraries(frontend_common PRIVATE nlohmann_json::nlohmann_json)
     target_sources(frontend_common PRIVATE
         update_checker.cpp
         update_checker.h)
-    target_link_libraries(frontend_common PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 endif()
 
 create_target_directory_groups(frontend_common)

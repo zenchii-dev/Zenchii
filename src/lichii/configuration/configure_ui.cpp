@@ -201,6 +201,8 @@ void ConfigureUi::ApplyConfiguration() {
     UISettings::values.row_2_text_id = ui->row_2_text_combobox->currentData().toUInt();
     UISettings::values.steamgriddb_api_key =
         steamgriddb_key_edit->text().trimmed().toStdString();
+    UISettings::values.update_channel =
+        ui->update_channel_combobox->currentIndex() == 0 ? "stable" : "early-access";
 
     UISettings::values.enable_screenshot_save_as = ui->enable_screenshot_save_as->isChecked();
     Common::FS::SetEdenPath(Common::FS::EdenPath::ScreenshotsDir,
@@ -235,6 +237,8 @@ void ConfigureUi::SetConfiguration() {
         ui->language_combobox->addItem(name, language);
     }
     ui->language_combobox->setCurrentIndex(ui->language_combobox->findData(language));
+    const auto channel = UISettings::values.update_channel.GetValue();
+    ui->update_channel_combobox->setCurrentIndex(channel == "stable" ? 0 : 1);
     ui->show_add_ons->setChecked(UISettings::values.show_add_ons.GetValue());
     ui->show_size->setChecked(UISettings::values.show_size.GetValue());
     ui->show_types->setChecked(UISettings::values.show_types.GetValue());

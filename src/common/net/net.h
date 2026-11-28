@@ -40,6 +40,7 @@ struct Release {
     std::string base_download_url;
     std::string html_url;
     std::string host;
+    std::string repo;
 
     std::vector<std::string> assets;
     std::unordered_map<std::string, AssetInfo> asset_info;
@@ -53,6 +54,9 @@ struct Release {
     std::vector<Asset> GetPlatformAssets() const;
     std::vector<Asset> GetPlatformAssets(std::string_view platform,
                                          LinuxPackage package = LinuxPackage::Any) const;
+
+    // Returns asset metadata for a specific release asset filename, if present.
+    [[nodiscard]] std::optional<Asset> FindAsset(std::string_view filename) const;
 
     static std::optional<Release> FromJson(const nlohmann::json& json, const std::string &host, const std::string& repo);
     static std::optional<Release> FromJson(const std::string_view& json, const std::string &host, const std::string& repo);
@@ -72,6 +76,9 @@ RequestResult Fetch(const std::string &url, const std::string &path);
 // Make a request via httplib, and return the response body if applicable.
 std::optional<std::string> MakeRequest(const std::string &url, const std::string &path);
 
+// Fetch raw bytes from a URL path. Used for manifests/signatures where content-type may vary.
+RequestResult FetchBytes(const std::string& url, const std::string& path);
+
 struct ReleaseList {
     std::vector<Release> releases;
     // False when the request failed; status is then the HTTP status, or 0 without a response.
@@ -84,5 +91,16 @@ ReleaseList GetReleases();
 
 // Get the latest releases as text.
 std::optional<std::string> GetReleasesBody();
+
+#if defined(ZENCHII_TEST_UPDATE_TRUST) || defined(ZENCHII_TEST_UPDATE_HTTP)
+// Test-only endpoint override for controlled local HTTP release fixtures. This code is compiled only
+// into test targets; production discovery remains HTTPS-only and uses the compiled-in GitHub host.
+namespace Test {
+void SetAssetHost(std::string host);
+const std::string& AssetHost();
+void SetApiHost(std::string host);
+const std::string& ApiHost();
+} // namespace Test
+#endif
 
 }

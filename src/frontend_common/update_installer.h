@@ -1,13 +1,18 @@
-// SPDX-FileCopyrightText: Copyright 2026 Lichii Emulator Project
+// SPDX-FileCopyrightText: Copyright 2026 Zenchii Project
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
+
+#include "common/common_types.h"
 
 namespace UpdateInstaller {
 
@@ -54,6 +59,45 @@ inline constexpr std::string_view ManifestName = "install-manifest.txt";
 // Folder in an install folder that keeps what the last update replaced.
 inline constexpr std::string_view BackupName = ".update-backup";
 
+enum class InstallError {
+    None,
+    InvalidStaging,
+    InvalidInstallDir,
+    ContainmentViolation,
+    HashMismatch,
+    DiskFull,
+    IoError,
+    JournalError,
+    RecoveryRequired,
+    HealthCheckFailed,
+    Cancelled,
+};
+
+struct InstallOptions {
+    std::string transaction_id;
+    std::string target_version;
+    std::string previous_version;
+    std::string channel;
+    std::string asset_name;
+    u64 asset_size{};
+    std::string asset_sha256;
+    std::string manifest_sha256;
+    // When set, each staged file must match expected sha256/size (relative path -> hex sha256/size).
+    std::vector<std::pair<std::string, std::string>> expected_file_hashes;
+    std::vector<std::pair<std::string, u64>> expected_file_sizes;
+    bool allow_unexpected_files{false}; // must be false in production path
+    bool require_expected_hashes{true};
+};
+
+struct InstallResult {
+    bool success{};
+    InstallError error{InstallError::None};
+    std::string message;
+};
+
+[[nodiscard]] bool IsPathSafeRelative(const std::filesystem::path& relative);
+[[nodiscard]] bool IsContainedIn(const std::filesystem::path& base, const std::filesystem::path& candidate);
+
 // Install the files under `staging` over `install_dir`. Files the previous update installed that
 // `staging` no longer has are removed. Everything replaced or removed is kept in
 // `install_dir`/BackupName, replacing the older backup, and `staging` is deleted. `staging` may
@@ -63,7 +107,35 @@ inline constexpr std::string_view BackupName = ".update-backup";
 bool Install(const std::filesystem::path& staging, const std::filesystem::path& install_dir,
              std::error_code& ec);
 
+// Transactional install with durable journal and verification hooks.
+InstallResult InstallTransactional(const std::filesystem::path& staging,
+                                   const std::filesystem::path& install_dir,
+                                   const InstallOptions& options);
+
+// Recover or rollback an incomplete transaction at startup/helper launch.
+InstallResult RecoverPending(const std::filesystem::path& install_dir);
+
+// Manual/automatic rollback to previous backup using same machinery.
+InstallResult RollbackToBackup(const std::filesystem::path& install_dir);
+
+// Write a health-ack file for a committed transaction.
+bool WriteHealthAck(const std::filesystem::path& install_dir, std::string_view transaction_id,
+                    std::string_view version);
+
+// Read last committed/acknowledged version from health ack; empty if none.
+std::optional<std::string> ReadHealthAckVersion(const std::filesystem::path& install_dir,
+                                                std::string_view transaction_id);
+
 // Remove the entries of a ':' separated list that are `dir` or lie below it.
 std::string StripPathListEntries(std::string_view list, std::string_view dir);
+
+#if defined(ZENCHII_UPDATE_TEST_HOOKS)
+// Test-only fault injection. Never compile into production binaries.
+using FaultHook = bool (*)(std::string_view point, void* ctx);
+void SetFaultHook(FaultHook hook, void* ctx = nullptr);
+bool FaultPoint(std::string_view point);
+#else
+inline bool FaultPoint(std::string_view) { return false; }
+#endif
 
 } // namespace UpdateInstaller

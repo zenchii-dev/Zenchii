@@ -348,8 +348,10 @@ if (ENABLE_QT)
     add_subdirectory(qt_common)
     add_subdirectory(lichii)
     lichii_add_version_info(zenchii "Zenchii" Zenchii.exe)
-    # The inherited updater targets upstream endpoints and an upstream executable name.
-    # It is not built or distributed in the Zenchii 0.1.0 public release.
+    if (WIN32 AND ENABLE_UPDATE_CHECKER)
+        add_subdirectory(updater)
+        lichii_add_version_info(zenchii-updater "Zenchii Updater" zenchii-updater.exe)
+    endif()
 endif()
 
 if (ENABLE_WEB_SERVICE)

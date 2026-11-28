@@ -122,6 +122,27 @@ void ProductShell::RemoveSessionWidget(QWidget* widget) {
     widget->setParent(nullptr);
 }
 
+void ProductShell::SetImmersiveMode(bool enabled) {
+    if (immersive_mode == enabled) {
+        return;
+    }
+
+    immersive_mode = enabled;
+    if (immersive_mode) {
+        status_visible_before_immersive = status_label->isVisible();
+        navigation->hide();
+        status_label->hide();
+    } else {
+        navigation->show();
+        status_label->setVisible(status_visible_before_immersive &&
+                                 !status_label->text().isEmpty());
+    }
+}
+
+bool ProductShell::IsImmersiveMode() const {
+    return immersive_mode;
+}
+
 void ProductShell::SetCurrentPage(const QString& id) {
     const auto it = page_stack_indices.constFind(id);
     if (it == page_stack_indices.cend()) {
@@ -155,14 +176,14 @@ void ProductShell::ShowProductView() {
 void ProductShell::SetStatusMessage(const QString& message) {
     status_label->setText(message);
     status_label->setProperty("zenchiiSemantic", {});
-    status_label->setVisible(!message.isEmpty());
+    status_label->setVisible(!immersive_mode && !message.isEmpty());
     status_label->style()->polish(status_label);
 }
 
 void ProductShell::SetStatusError(const QString& message) {
     status_label->setText(message);
     status_label->setProperty("zenchiiSemantic", QStringLiteral("error"));
-    status_label->setVisible(!message.isEmpty());
+    status_label->setVisible(!immersive_mode && !message.isEmpty());
     status_label->style()->polish(status_label);
 }
 

@@ -38,6 +38,11 @@ public:
     void AddSessionWidget(QWidget* widget);
     void RemoveSessionWidget(QWidget* widget);
 
+    /// Hides application chrome that must not cover a fullscreen game. The navigation rail and
+    /// status label are restored to their previous visibility when immersive mode is left.
+    void SetImmersiveMode(bool enabled);
+    [[nodiscard]] bool IsImmersiveMode() const;
+
 public slots:
     void SetCurrentPage(const QString& id);
     void ShowSessionView();
@@ -64,6 +69,8 @@ private:
     QString current_page_id;
     QString last_product_page_id;
     bool updating_navigation = false;
+    bool immersive_mode = false;
+    bool status_visible_before_immersive = false;
 };
 
 } // namespace Zenchii::Product

@@ -282,7 +282,7 @@ std::string FormatBody(std::string body, const std::string_view &title) {
             body.pop_back();
         }
 
-        body += "\n\n... View more on Forgejo";
+        body += "\n\n... View more on GitHub";
     }
 
     return body;
@@ -419,7 +419,7 @@ std::vector<u8> BuildMsgpack(std::string_view title, std::string_view body,
     w.WriteString("");
 
     w.WriteKey("allow_domains");
-    w.WriteString("^https?://git.eden-emu.dev(/|$)");
+    w.WriteString("^https?://github.com(/|$)");
 
     // More link
     w.WriteKey("more");
@@ -429,7 +429,7 @@ std::vector<u8> BuildMsgpack(std::string_view title, std::string_view body,
     w.WriteKey("url");
     w.WriteString(html_url);
     w.WriteKey("text");
-    w.WriteString("Open Forgejo");
+    w.WriteString("Open GitHub");
 
     // Body
     w.WriteKey("body");
@@ -472,7 +472,7 @@ void EnsureBuiltinNewsLoaded() {
                 const auto releases = Common::Net::Release::ListFromJson(body, Common::g_build_auto_update_stable_api, Common::g_build_auto_update_stable_repo);
                 ImportReleases(releases);
 
-                LOG_INFO(Service_BCAT, "news: {} entries updated from Forgejo", NewsStorage::Instance().ListAll().size());
+                LOG_INFO(Service_BCAT, "news: {} entries updated from GitHub", NewsStorage::Instance().ListAll().size());
             }
         }).detach();
     });

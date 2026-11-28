@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ZENCHII User Guide
 
-ZENCHII 0.1.0 Early Access is one Windows x64 application for Nintendo Switch and Nintendo Switch 2 games.
+ZENCHII 0.2.0 is one Windows x64 application for Nintendo Switch and Nintendo Switch 2 games.
 
 ## Start
 
@@ -34,7 +34,7 @@ Switch 2 support is experimental. Some games may not boot, render correctly, or 
 
 ## Privacy
 
-The public Early Access build has the inherited updater and community compatibility reporting disabled. Network-backed features such as artwork lookup, mods, and multiplayer are opt-in. Review logs and diagnostic bundles for personal information before sharing them.
+The public build includes an updater, but automatic updates are not active in this build. When enabled for a signed release, it verifies updates before installing them. Community compatibility reporting is disabled. Network-backed features such as artwork lookup, mods, and multiplayer are opt-in. Review logs and diagnostic bundles for personal information before sharing them.
 
 ## License
 

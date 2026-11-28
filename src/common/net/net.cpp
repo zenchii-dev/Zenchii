@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+﻿// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <algorithm>
@@ -9,6 +9,8 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <utility>
+
 #include <boost/algorithm/string/replace.hpp>
 
 #include <fmt/format.h>
@@ -24,6 +26,43 @@
 #include "common/net/ca_store.h"
 
 namespace Common::Net {
+
+#if defined(ZENCHII_TEST_UPDATE_TRUST) || defined(ZENCHII_TEST_UPDATE_HTTP)
+namespace Test {
+namespace {
+std::string g_asset_host = "https://github.com";
+std::string g_api_host = "https://api.github.com";
+} // namespace
+void SetAssetHost(std::string host) {
+    g_asset_host = std::move(host);
+}
+const std::string& AssetHost() {
+    return g_asset_host;
+}
+void SetApiHost(std::string host) {
+    g_api_host = std::move(host);
+}
+const std::string& ApiHost() {
+    return g_api_host;
+}
+} // namespace Test
+#endif
+
+static std::string AssetHost() {
+#if defined(ZENCHII_TEST_UPDATE_TRUST) || defined(ZENCHII_TEST_UPDATE_HTTP)
+    return Test::AssetHost();
+#else
+    return "https://github.com";
+#endif
+}
+
+static std::string ApiHost() {
+#if defined(ZENCHII_TEST_UPDATE_TRUST) || defined(ZENCHII_TEST_UPDATE_HTTP)
+    return Test::ApiHost();
+#else
+    return fmt::format("https://{}", Common::g_build_auto_update_stable_api);
+#endif
+}
 
 #ifdef LICHII_BUNDLED_OPENSSL
 std::string BundledCaFile() {
@@ -102,7 +141,7 @@ std::vector<Asset> Release::GetPlatformAssets(std::string_view platform,
         return {};
     }
 
-    const std::string host_url = "https://github.com";
+    const std::string host_url = AssetHost();
     const auto path = base_download_url + "/";
     for (const std::string_view variant : pgo ? std::vector<std::string_view>{"-pgo", ""}
                                               : std::vector<std::string_view>{""}) {
@@ -173,6 +212,7 @@ std::optional<Release> Release::FromJson(const nlohmann::json& json, const std::
     rel.body = body;
 
     rel.host = host;
+    rel.repo = repo;
 
     const auto release_base =
         fmt::format("{}/{}/releases", Common::g_build_auto_update_website, repo);
@@ -249,6 +289,21 @@ std::vector<Release> Release::ListFromJson(const std::string_view& json, const s
     return {};
 }
 
+std::optional<Asset> Release::FindAsset(std::string_view filename) const {
+    const std::string host_url = AssetHost();
+    const auto path = base_download_url + "/" + std::string{filename};
+    const auto url = host_url + path;
+    if (std::ranges::find(assets, url) == assets.end()) {
+        return std::nullopt;
+    }
+    Asset asset{.name = std::string{filename}, .url = host_url, .path = path, .filename = std::string{filename}};
+    if (const auto info = asset_info.find(url); info != asset_info.end()) {
+        asset.sha256 = info->second.sha256;
+        asset.size = info->second.size;
+    }
+    return asset;
+}
+
 RequestResult Fetch(const std::string& url, const std::string& path) {
     try {
         constexpr std::size_t timeout_seconds = 15;
@@ -302,8 +357,37 @@ std::optional<std::string> MakeRequest(const std::string& url, const std::string
     return Fetch(url, path).body;
 }
 
+RequestResult FetchBytes(const std::string& url, const std::string& path) {
+    try {
+        constexpr std::size_t timeout_seconds = 15;
+        auto client = std::make_unique<httplib::Client>(url);
+        client->set_connection_timeout(timeout_seconds);
+        client->set_read_timeout(timeout_seconds);
+        client->set_write_timeout(timeout_seconds);
+        Common::Net::ConfigureCaStore(*client);
+        httplib::Request request{
+            .method = "GET",
+            .path = path,
+            .headers = {{"Accept", "application/octet-stream"}, {"User-Agent", "Zenchii"}},
+        };
+        client->set_follow_location(true);
+        httplib::Result result = client->send(request);
+        if (!result) {
+            return {};
+        }
+        const auto& response = result.value();
+        if (response.status >= 400) {
+            return {.status = response.status};
+        }
+        return {.body = response.body, .status = response.status};
+    } catch (std::exception& e) {
+        LOG_ERROR(Common, "GET bytes {}{} failed: {}", url, path, e.what());
+        return {};
+    }
+}
+
 ReleaseList GetReleases() {
-    const auto url = fmt::format("https://{}", Common::g_build_auto_update_stable_api);
+    const auto url = ApiHost();
     const auto response = Fetch(url, Common::g_build_auto_update_api_path);
 
     if (!response.body) {
@@ -319,7 +403,7 @@ ReleaseList GetReleases() {
 
 std::optional<std::string> GetReleasesBody() {
     const auto releases_path = Common::g_build_auto_update_api_path;
-    const auto url = fmt::format("https://{}", Common::g_build_auto_update_stable_api);
+    const auto url = ApiHost();
 
     return MakeRequest(url, releases_path);
 }

@@ -127,6 +127,10 @@ class LibraryPage;
 class ProductShell;
 }
 
+namespace Zenchii::Util {
+class DialogGeometryWatcher;
+}
+
 namespace Service::AM {
 struct FrontendAppletParameters;
 enum class AppletId : u32;
@@ -558,6 +562,9 @@ private:
     QString GetTasStateDescription() const;
     bool CreateShortcutMessagesGUI(QWidget* parent, int imsg, const QString& game_title);
 
+    /// Parent confirmation dialogs to the window that owns the current fullscreen surface.
+    QWidget* DialogParentWidget();
+
     /**
      * Mimic the behavior of QMessageBox::question but link controller navigation to the dialog
      * The only difference is that it returns a boolean.
@@ -623,6 +630,7 @@ private:
 #endif
 
     Zenchii::Product::ProductShell* product_shell = nullptr;
+    Zenchii::Util::DialogGeometryWatcher* dialog_geometry_watcher = nullptr;
     Zenchii::Product::LibraryPage* library_page = nullptr;
     Zenchii::Product::DirectoriesPage* directories_page = nullptr;
     Zenchii::Product::ActionPage* configuration_page = nullptr;

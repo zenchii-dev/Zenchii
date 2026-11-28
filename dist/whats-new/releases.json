@@ -1,8 +1,37 @@
 [
   {
+    "build": 2000,
+    "version": "v0.2.0",
+    "date": "2026-11-28",
+    "summary": "Zenchii 0.2.0 adds a safer in-app update flow with rollback protection and includes interface fixes for fullscreen play and dialog visibility.",
+    "changes": [
+      {
+        "icon": "download",
+        "title": "Safer updates",
+        "body": "Update checks verify signed release metadata before any installation begins. Downloads and installs are validated before files are applied."
+      },
+      {
+        "icon": "refresh",
+        "title": "Automatic rollback protection",
+        "body": "If an update fails to start correctly, Zenchii restores the previous working version and preserves unrelated user data."
+      },
+      {
+        "icon": "apps",
+        "title": "Fullscreen interface fix",
+        "body": "The sidebar navigation is hidden during fullscreen gameplay so the game surface is no longer covered."
+      },
+      {
+        "icon": "sparkles",
+        "title": "Dialog visibility fix",
+        "body": "Windows and dialogs stay within the usable screen area, keeping content and buttons visible on different display sizes and scaling settings."
+      }
+    ]
+  },
+  {
     "build": 1,
+    "version": "v0.1.0",
     "date": "2026-11-27",
-    "summary": "ZENCHII 0.1.0 — Early Access. One desktop application for Nintendo Switch and Nintendo Switch 2.",
+    "summary": "ZENCHII 0.1.0 Early Access. One desktop application for Nintendo Switch and Nintendo Switch 2.",
     "changes": [
       {
         "icon": "apps",

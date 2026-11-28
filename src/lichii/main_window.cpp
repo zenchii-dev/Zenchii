@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+﻿// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // SPDX-FileCopyrightText: Copyright 2026 citron Emulator Project
@@ -144,6 +144,7 @@
 #include "zenchii/product/directories_page.h"
 #include "zenchii/product/library_page.h"
 #include "zenchii/product/product_shell.h"
+#include "zenchii/util/dialog_geometry.h"
 
 // These are wrappers to avoid the calls to CreateDirectory and CreateFile because of the Windows
 // defines.
@@ -1193,6 +1194,11 @@ void MainWindow::InitializeProductShell() {
     product_shell->setObjectName(QStringLiteral("ZenchiiMainShell"));
     ui->horizontalLayout->addWidget(product_shell);
 
+    // Keep every application dialog inside the usable desktop area, including on Windows with a
+    // taskbar, fractional scaling, or a parent window on a different monitor.
+    dialog_geometry_watcher = new Zenchii::Util::DialogGeometryWatcher(this);
+    qApp->installEventFilter(dialog_geometry_watcher);
+
     library_page = new Zenchii::Product::LibraryPage(product_shell);
     directories_page = new Zenchii::Product::DirectoriesPage(product_shell);
     configuration_page = new Zenchii::Product::ActionPage(
@@ -1821,6 +1827,7 @@ void MainWindow::SetDefaultUIGeometry() {
 }
 
 void MainWindow::RestoreUIState() {
+    product_shell->SetImmersiveMode(false);
     setWindowFlags(windowFlags() & ~Qt::FramelessWindowHint);
     restoreGeometry(UISettings::values.geometry);
     // Work-around because the games list isn't supposed to be full screen
@@ -2378,7 +2385,7 @@ void MainWindow::ConnectMenuEvents() {
         LOG_INFO(Frontend, "Restored the previous version of {}", previous.string());
         UpdateDialog::Restart(this, QString::fromStdString(previous.string()));
 #else
-        UpdateDialog::LaunchInstaller(this, QString::fromStdWString(previous.wstring()));
+        UpdateDialog::LaunchRollback(this);
 #endif
     });
 #endif
@@ -4513,6 +4520,9 @@ void MainWindow::ToggleFullscreen() {
 // We're going to return the screen that the given window has the most pixels on
 static QScreen* GuessCurrentScreen(QWidget* window) {
     const QList<QScreen*> screens = QGuiApplication::screens();
+    if (screens.isEmpty()) {
+        return QGuiApplication::primaryScreen();
+    }
     return *std::max_element(
         screens.cbegin(), screens.cend(), [window](const QScreen* left, const QScreen* right) {
             const QSize left_size = left->geometry().intersected(window->geometry()).size();
@@ -4539,7 +4549,8 @@ void MainWindow::ShowFullscreen() {
         // stays visible; the saved geometry restores the maximized state afterwards.
         window->setWindowState(window->windowState() & ~Qt::WindowMaximized);
         window->setWindowFlags(window->windowFlags() | Qt::FramelessWindowHint);
-        const auto screen_geometry = GuessCurrentScreen(window)->geometry();
+        const QScreen* screen = GuessCurrentScreen(window);
+        const QRect screen_geometry = screen != nullptr ? screen->geometry() : window->geometry();
         window->setGeometry(screen_geometry.x(), screen_geometry.y(), screen_geometry.width(),
                             screen_geometry.height() + 1);
         window->raise();
@@ -4551,11 +4562,16 @@ void MainWindow::ShowFullscreen() {
 
         ui->menubar->hide();
         statusBar()->hide();
+        // The navigation rail is a child of the main window's central widget. Hiding only the
+        // menu/status bars leaves the 216px sidebar covering the fullscreen game surface.
+        product_shell->SetImmersiveMode(true);
 
         show_fullscreen(this);
+        render_window->setFocus();
     } else {
         UISettings::values.renderwindow_geometry = render_window->saveGeometry();
         show_fullscreen(render_window);
+        render_window->setFocus();
     }
 }
 
@@ -4580,12 +4596,16 @@ void MainWindow::HideFullscreen() {
             render_window->restoreGeometry(UISettings::values.renderwindow_geometry);
         } else {
             render_window->hide();
-            render_window->setWindowFlags(windowFlags() & ~Qt::FramelessWindowHint);
+            // Use the render window's own flags: using the main window's flags can leave the
+            // render window frameless after leaving fullscreen.
+            render_window->setWindowFlags(render_window->windowFlags() & ~Qt::FramelessWindowHint);
             render_window->restoreGeometry(UISettings::values.renderwindow_geometry);
             render_window->raise();
             render_window->show();
         }
     }
+
+    product_shell->SetImmersiveMode(false);
 }
 
 void MainWindow::ToggleWindowMode() {
@@ -4601,7 +4621,9 @@ void MainWindow::ToggleWindowMode() {
         }
 
     } else {
-        // Render in a separate window...
+        // Render in a separate window. The sidebar belongs to the main window and must not stay
+        // hidden when the fullscreen surface moves to the render window.
+        product_shell->SetImmersiveMode(false);
         product_shell->RemoveSessionWidget(render_window);
         render_window->setFocusPolicy(Qt::NoFocus);
         if (emulation_running) {
@@ -5292,6 +5314,15 @@ void MainWindow::OnLoadAmiibo() {
     LoadAmiibo(filename);
 }
 
+QWidget* MainWindow::DialogParentWidget() {
+    // In separate-window mode the fullscreen surface is the render window. Parenting a modal
+    // confirmation to the main window leaves it behind/centered on the wrong native window.
+    if (!ui->action_Single_Window_Mode->isChecked() && render_window != nullptr) {
+        return render_window;
+    }
+    return this;
+}
+
 // TODO(crueter): does this need to be ported to QML?
 bool MainWindow::question(QWidget* parent, const QString& title, const QString& text,
                           QMessageBox::StandardButtons buttons,
@@ -5301,6 +5332,9 @@ bool MainWindow::question(QWidget* parent, const QString& title, const QString& 
     box_dialog->setText(text);
     box_dialog->setStandardButtons(buttons);
     box_dialog->setDefaultButton(defaultButton);
+    // This dialog is commonly opened while a game is still fullscreen. Center and fit it against
+    // the usable screen area before it becomes modal, so its buttons can never be clipped.
+    Zenchii::Util::CenterDialogOnScreen(box_dialog);
 
     ControllerNavigation* controller_navigation =
         new ControllerNavigation(QtCommon::system->HIDCore(), box_dialog);
@@ -6259,7 +6293,9 @@ void MainWindow::CheckForUpdates(bool manual) {
     }
     update_check_running = true;
     update_check_manual = manual;
-    update_future = QtConcurrent::run([] { return UpdateChecker::Check(); });
+    const auto channel_name = UISettings::values.update_channel.GetValue();
+    const auto channel = UpdateChecker::ParseChannel(channel_name).value_or(UpdateChecker::UpdateChannel::EarlyAccess);
+    update_future = QtConcurrent::run([channel] { return UpdateChecker::Check(channel); });
     update_watcher.setFuture(update_future);
 }
 
@@ -6309,9 +6345,38 @@ void MainWindow::OnEmulatorUpdateAvailable() {
     }
     if (!result.update) {
         if (manual) {
-            QMessageBox::information(this, tr("Check for Updates"),
-                                     tr("You're on Zenchii %1.")
-                                         .arg(QString::fromUtf8(Common::g_build_version)));
+            QString message;
+            switch (result.failure) {
+            case UpdateChecker::Failure::NotProvisioned:
+                message = tr("Updates are not available in this build because production update trust is not provisioned.");
+                break;
+            case UpdateChecker::Failure::ManifestMissing:
+            case UpdateChecker::Failure::ManifestInvalid:
+            case UpdateChecker::Failure::SignatureInvalid:
+            case UpdateChecker::Failure::TrustStoreInvalid:
+            case UpdateChecker::Failure::ReplayDetected:
+            case UpdateChecker::Failure::AssetMismatch:
+                message = tr("No verified update is available. The update metadata could not be verified.");
+                break;
+            case UpdateChecker::Failure::RateLimited:
+                message = tr("Update check was rate limited. Try again later.");
+                break;
+            case UpdateChecker::Failure::Network:
+            case UpdateChecker::Failure::Http:
+                message = tr("Could not check for updates. Check your network connection and try again.");
+                break;
+            default:
+                message = tr("You're on Zenchii %1.").arg(QString::fromUtf8(Common::g_build_version));
+                break;
+            }
+            QMessageBox::information(this, tr("Check for Updates"), message);
+        }
+        return;
+    }
+    if (!result.verified) {
+        if (manual) {
+            QMessageBox::warning(this, tr("Check for Updates"),
+                                 tr("An update was found, but it could not be verified. No files were downloaded."));
         }
         return;
     }
@@ -6323,7 +6388,7 @@ void MainWindow::OnEmulatorUpdateAvailable() {
         return;
     }
 
-    UpdateDialog dialog(release, this);
+    UpdateDialog dialog(*result.verified, this);
     switch (dialog.exec()) {
     case UpdateDialog::SkipVersion:
         UISettings::values.skipped_update_tag = release.tag;
@@ -7012,7 +7077,7 @@ bool MainWindow::ConfirmClose() {
         return true;
 
     const auto text = tr("Are you sure you want to close Zenchii?");
-    return question(this, tr("Zenchii"), text);
+    return question(DialogParentWidget(), tr("Zenchii"), text);
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
@@ -7118,7 +7183,7 @@ bool MainWindow::ConfirmChangeGame() {
 
     // Use custom question to link controller navigation
     return question(
-        this, tr("Zenchii"),
+        DialogParentWidget(), tr("Zenchii"),
         tr("Are you sure you want to stop the emulation? Any unsaved progress will be lost."),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
 }
@@ -7130,7 +7195,7 @@ bool MainWindow::ConfirmForceLockedExit() {
     const auto text = tr("The currently running application has requested Zenchii to not exit.\n\n"
                          "Would you like to bypass this and exit anyway?");
 
-    return question(this, tr("Zenchii"), text);
+    return question(DialogParentWidget(), tr("Zenchii"), text);
 }
 
 void MainWindow::RequestGameExit() {

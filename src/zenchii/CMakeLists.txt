@@ -23,6 +23,8 @@ add_library(zenchii_product STATIC
     product/product_page.h
     product/product_shell.cpp
     product/product_shell.h
+    util/dialog_geometry.cpp
+    util/dialog_geometry.h
 )
 
 target_compile_features(zenchii_product PUBLIC cxx_std_20)

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <charconv>
 #include <functional>
+#include <limits>
+#include <optional>
 #include <utility>
 #include <QDesktopServices>
 #include <QFile>
@@ -35,6 +37,86 @@ void WhatsNewDialog::SetNotesPathsForTesting(const QString& releases, const QStr
 namespace {
 
 constexpr auto app_icon = ":/img/zenchii-mark.png";
+
+// What's New keys must stay in the same u32 space as last_seen_release, but
+// JSON "build" is read with QJsonValue::toInt(), so semver keys are bounded to
+// its positive int range.
+constexpr quint32 semver_major_scale = 1'000'000;
+constexpr quint32 semver_minor_scale = 1'000;
+constexpr quint32 semver_max_subcomponent = 999;
+constexpr quint32 semver_max_key = static_cast<quint32>(std::numeric_limits<int>::max());
+
+std::optional<quint32> ParseDecimalComponent(std::string_view text) {
+    if (text.empty()) {
+        return std::nullopt;
+    }
+
+    quint32 value = 0;
+    for (const char character : text) {
+        if (character < '0' || character > '9') {
+            return std::nullopt;
+        }
+        const quint32 digit = static_cast<quint32>(character - '0');
+        if (value > (std::numeric_limits<quint32>::max() - digit) / 10) {
+            return std::nullopt;
+        }
+        value = value * 10 + digit;
+    }
+    return value;
+}
+
+bool HasLeadingZero(std::string_view text) {
+    return text.size() > 1 && text.front() == '0';
+}
+
+std::optional<quint32> EncodeSemVerTag(std::string_view tag) {
+    if (!tag.starts_with('v')) {
+        return std::nullopt;
+    }
+
+    const auto first_dot = tag.find('.');
+    if (first_dot == std::string_view::npos || first_dot == 1) {
+        return std::nullopt;
+    }
+    const auto second_dot = tag.find('.', first_dot + 1);
+    if (second_dot == std::string_view::npos || second_dot == first_dot + 1 ||
+        second_dot + 1 == tag.size()) {
+        return std::nullopt;
+    }
+
+    const auto major_text = tag.substr(1, first_dot - 1);
+    const auto minor_text = tag.substr(first_dot + 1, second_dot - first_dot - 1);
+    const auto patch_text = tag.substr(second_dot + 1);
+    if (HasLeadingZero(major_text) || HasLeadingZero(minor_text) || HasLeadingZero(patch_text)) {
+        return std::nullopt;
+    }
+
+    const auto major = ParseDecimalComponent(major_text);
+    const auto minor = ParseDecimalComponent(minor_text);
+    const auto patch = ParseDecimalComponent(patch_text);
+    if (!major || !minor || !patch || *minor > semver_max_subcomponent ||
+        *patch > semver_max_subcomponent) {
+        return std::nullopt;
+    }
+
+    // 0.0.x is not a published Zenchii release line. Reject it instead of
+    // colliding with the legacy build IDs used by the 0.1.0 inventory.
+    if (*major == 0 && *minor == 0) {
+        return std::nullopt;
+    }
+    // Published v0.1.0 used the legacy build ID 1. Keep that value so existing
+    // last_seen_release=1 configurations do not receive the old notes again.
+    if (*major == 0 && *minor == 1 && *patch == 0) {
+        return 1;
+    }
+
+    const quint64 encoded = static_cast<quint64>(*major) * semver_major_scale +
+                            static_cast<quint64>(*minor) * semver_minor_scale + *patch;
+    if (encoded == 0 || encoded > semver_max_key) {
+        return std::nullopt;
+    }
+    return static_cast<quint32>(encoded);
+}
 
 QLabel* Label(const QString& text, int size, bool bold = false) {
     auto* const label = new QLabel(text);
@@ -118,13 +200,15 @@ QToolButton* NavigationButton(const QString& name, const QString& icon) {
 } // namespace
 
 quint32 WhatsNewDialog::ParseBuildTag(std::string_view tag) {
-    if (!tag.starts_with("build-")) {
-        return 0;
+    if (tag.starts_with("build-")) {
+        tag.remove_prefix(6);
+        quint32 build{};
+        const auto [end, error] = std::from_chars(tag.data(), tag.data() + tag.size(), build);
+        return error == std::errc{} && end == tag.data() + tag.size() ? build : 0;
     }
-    tag.remove_prefix(6);
-    quint32 build{};
-    const auto [end, error] = std::from_chars(tag.data(), tag.data() + tag.size(), build);
-    return error == std::errc{} && end == tag.data() + tag.size() ? build : 0;
+
+    const auto semver = EncodeSemVerTag(tag);
+    return semver.value_or(0);
 }
 
 WhatsNewDialog::StartupAction WhatsNewDialog::OnStartup(quint32 build, quint32 last_seen,
@@ -141,9 +225,16 @@ WhatsNewDialog::StartupAction WhatsNewDialog::OnStartup(quint32 build, quint32 l
 
 QList<WhatsNewDialog::Release> WhatsNewDialog::LoadReleases(quint32 build, QDate date,
                                                             bool include_pending) {
-    const auto read = [](const QJsonObject& object, quint32 number, QDate release_date) {
-        Release release{
-            number, release_date, object.value(QStringLiteral("summary")).toString(), {}};
+    const auto version_from = [](const QJsonObject& object) {
+        return object.value(QStringLiteral("version")).toString().trimmed();
+    };
+    const auto read = [](const QJsonObject& object, quint32 number, QDate release_date,
+                         QString version) {
+        Release release{number,
+                        std::move(version),
+                        release_date,
+                        object.value(QStringLiteral("summary")).toString(),
+                        {}};
         for (const auto& item : object.value(QStringLiteral("changes")).toArray()) {
             const auto change = item.toObject();
             auto title = change.value(QStringLiteral("title")).toString().trimmed();
@@ -165,7 +256,11 @@ QList<WhatsNewDialog::Release> WhatsNewDialog::LoadReleases(quint32 build, QDate
         if (number <= 0 || !release_date.isValid() || (build && quint32(number) > build)) {
             continue;
         }
-        auto release = read(object, quint32(number), release_date);
+        auto version = version_from(object);
+        if (!version.isEmpty() && ParseBuildTag(version.toStdString()) != quint32(number)) {
+            version.clear();
+        }
+        auto release = read(object, quint32(number), release_date, std::move(version));
         if (!release.changes.isEmpty()) {
             result.append(std::move(release));
         }
@@ -173,8 +268,9 @@ QList<WhatsNewDialog::Release> WhatsNewDialog::LoadReleases(quint32 build, QDate
     std::ranges::sort(result, std::greater{}, &Release::build);
     if (result.isEmpty() || result.first().build != build) {
         const bool preview = !build || !include_pending;
-        auto pending = read(ReadNotes(pending_path).object(),
-                            preview ? 0 : build, preview ? QDate{} : date);
+        const auto pending_object = ReadNotes(pending_path).object();
+        auto pending = read(pending_object, preview ? 0 : build, preview ? QDate{} : date,
+                            version_from(pending_object));
         pending.preview = preview;
         if (!pending.changes.isEmpty()) {
             result.prepend(std::move(pending));
@@ -285,7 +381,7 @@ WhatsNewDialog::WhatsNewDialog(quint32 build, QDate build_date, bool include_pen
                                                                      : Qt::LeftToRight);
     connect(archive, &QToolButton::clicked, this, [] {
         QDesktopServices::openUrl(
-            QUrl(QStringLiteral("https://github.com/")));
+            QUrl(QStringLiteral("https://github.com/zenchii-dev/Zenchii/releases")));
     });
     history->addWidget(archive, 0, 1, Qt::AlignHCenter);
 
@@ -309,14 +405,16 @@ void WhatsNewDialog::ShowRelease(qsizetype index) {
     }
     current_index = index;
     const auto& release = releases[index];
-    const auto build =
-        release.build ? tr("Zenchii build %1").arg(release.build) : tr("Zenchii 0.1.0");
+    const auto label = !release.version.isEmpty()
+                           ? tr("Zenchii %1").arg(release.version)
+                           : release.build ? tr("Zenchii build %1").arg(release.build)
+                                           : tr("Zenchii 0.2.0");
     metadata->setText(
         release.preview ? tr("Coming in the next release (preview)")
         : release.date.isValid()
-            ? tr("%1 · %2").arg(build,
+            ? tr("%1 · %2").arg(label,
                                 locale().toString(release.date, QStringLiteral("MMM d, yyyy")))
-            : build);
+            : label);
     summary->setText(release.changes.isEmpty() ? tr("No release highlights were bundled.")
                                                : release.summary);
 
@@ -330,7 +428,13 @@ void WhatsNewDialog::ShowRelease(qsizetype index) {
     }
     scroll->verticalScrollBar()->setValue(0);
     previous->setEnabled(index + 1 < releases.size());
-    previous->setText(previous->isEnabled() ? tr("Build %1").arg(releases[index + 1].build)
-                                            : tr("Previous"));
+    if (previous->isEnabled()) {
+        const auto& previous_release = releases[index + 1];
+        previous->setText(previous_release.version.isEmpty()
+                              ? tr("Build %1").arg(previous_release.build)
+                              : previous_release.version);
+    } else {
+        previous->setText(tr("Previous"));
+    }
     next->setEnabled(index > 0);
 }

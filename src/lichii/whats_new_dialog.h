@@ -38,6 +38,7 @@ private:
 
     struct Release {
         quint32 build{};
+        QString version;
         QDate date;
         QString summary;
         QList<Change> changes;

@@ -13,9 +13,9 @@ namespace Brand {
 inline constexpr std::string_view name = "ZENCHII";
 inline constexpr std::string_view tagline = "PLAY BEYOND LIMITS";
 inline constexpr std::string_view theme_key = "zenchii";
-inline constexpr std::string_view version = "0.1.0";
-inline constexpr std::string_view edition = "Early Access";
-inline constexpr std::string_view title = "Zenchii 0.1.0";
+inline constexpr std::string_view version = "0.2.0";
+inline constexpr std::string_view edition = "Stable";
+inline constexpr std::string_view title = "Zenchii 0.2.0";
 } // namespace Brand
 
 namespace Color {
